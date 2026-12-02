@@ -14,6 +14,9 @@ new code on the computer), `unreachable`, `revoked` (the computer removed this p
 [PUSH.md](PUSH.md) §1 (`stale-generation`, `attestation-required`, …). On iOS the push names need a bridge made with
 `push:` (a `TailPocketPushPhone` with the app's Keychain group), else they fail `unsupported`; on Android
 `TailPocketBridge.create` keeps push keys in the Keystore store.
+On Android, `tailPocket.scan` with `nearby: true` uses the bridge's `pairNearbyScanner` (for example
+`{ prefixes -> TailPocketQrScanActivity.scan(context, prefixes, pairNearby = true) }`, set after `create`; `TailPocketNsh`
+and the React Native module set it); without one it scans as without `nearby`.
 
 | Name | Arguments | Result |
 |---|---|---|
@@ -22,7 +25,7 @@ new code on the computer), `unreachable`, `revoked` (the computer removed this p
 | `tailPocket.inviteText` | `text`, `prefix?` | the invite inside `text` (a link, a QR payload), or null |
 | `tailPocket.decodeInvite` | `text`, `prefix?` | `TailPocketInvite` |
 | `tailPocket.decodeInvite2` | `text`, `prefix?` (default `tailpocket2:`) | `TailPocketInvite2`; a v1 invite comes back as one tailcat route |
-| `tailPocket.scan` | `prefix?`, `prefix2?` | the first invite text from the camera with one of the prefixes; with neither, `tailpocket1:` or `tailpocket2:` (`cancelled`, `unsupported`) |
+| `tailPocket.scan` | `prefix?`, `prefix2?`, `nearby?` | the first invite text from the camera with one of the prefixes; with neither, `tailpocket1:` or `tailpocket2:` (`cancelled`, `unsupported`; with `nearby: true` on Android, the camera-denied page also offers Pair nearby and choosing it rejects with `pair-nearby`: continue with `tailPocket.nearby.start`; iOS ignores `nearby`) |
 | `tailPocket.pair` | `invite` (text with `prefix2?` (default `tailpocket2:`) or `prefix?` (default `tailpocket1:`), `TailPocketInvite` or `TailPocketInvite2`; pairs over whichever route works), `device`, `save?`, `slot?`, `phoneKey?`, `timeoutMs?`, `derpMapUrl?` | `TailPocketHostLink`; `save` stores it under `slot` (default `"default"`). With a v2 invite it first emits `tailPocket.pair.emoji` (below) and resolves once the computer's user confirms, up to a minute after `timeoutMs` |
 | `tailPocket.setTailcatOnly` | `on` | ; the phone's preference: `pair`, `connect` and `sync` then use only Tailcat, never the relay or `lan` routes a computer lists. Set it before `connect`; open connections keep theirs |
 | `tailPocket.connect` | `link?` or `slot?`, `derpMapUrl?` | `{handle, port, baseUrl, token}`: `baseUrl` is `http://127.0.0.1:<port>/_tailpocket/<token>` (see below) |

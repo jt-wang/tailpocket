@@ -127,7 +127,9 @@ export function createTailPocket(transport: TailPocketTransport) {
 
     /** Shows the camera until a QR code with an invite is seen. */
     /** The camera, until a QR with an invite: v1 or v2 with the default prefixes, else `prefix` (and `prefix2`, the app's v2 prefix). */
-    scan: (prefix?: string, prefix2?: string) => call<string>("tailPocket.scan", { ...(prefix ? { prefix } : {}), ...(prefix2 ? { prefix2 } : {}) }, 0),
+    /** `nearby: true` (Android): the camera-denied page also offers Pair nearby, which rejects with "pair-nearby". */
+    scan: (prefix?: string, prefix2?: string, options?: { nearby?: boolean }) =>
+      call<string>("tailPocket.scan", { ...(prefix ? { prefix } : {}), ...(prefix2 ? { prefix2 } : {}), ...(options?.nearby ? { nearby: true } : {}) }, 0),
 
     /** Pairs with the computer that made `invite` (the QR text, or a decoded invite) over whichever of its routes works.
      *  A v2 invite (v0.3 computers) calls `onEmoji` with four emoji once the computer waits for its user to compare them:

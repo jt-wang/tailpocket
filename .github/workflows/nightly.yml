@@ -96,8 +96,14 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
           # Each line runs on its own. The soft keyboard must show although the emulator reports a hardware one.
+          # The device tests are sized for a 320x640 mdpi screen: set it, and stop if the screen
+          # in use (the override, else the physical value: the last line wm prints) is anything else.
           script: |
             adb shell settings put secure show_ime_with_hard_keyboard 1
+            adb shell wm size 320x640
+            adb shell wm density 160
+            s=$(adb shell wm size | tr -d '\r' | awk -F': ' 'END {print $2}'); [ "$s" = 320x640 ] || { echo "emulator screen is $s, want 320x640"; exit 1; }
+            d=$(adb shell wm density | tr -d '\r' | awk -F': ' 'END {print $2}'); [ "$d" = 160 ] || { echo "emulator density is $d, want 160 (mdpi)"; exit 1; }
             cd sdk/android && ./gradlew --no-daemon :tailpocket-ui:connectedDebugAndroidTest
 
   release-checks:

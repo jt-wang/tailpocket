@@ -440,7 +440,7 @@ func pairedLAN(t *testing.T) (h *connecthost.Host, handle int64, port int, base,
 	return h, opened.Handle, opened.Port, opened.Base, pub, sessions
 }
 
-// WANG-91: the one failure the computer says itself. After a revoke, LastFailure's code is
+// The one failure the computer says itself. After a revoke, LastFailure's code is
 // "revoked" and reason "" (code says it), so the app tells the user this phone was removed rather
 // than "the computer is off".
 func TestLastFailureRevoked(t *testing.T) {
@@ -467,7 +467,7 @@ func TestLastFailureRevoked(t *testing.T) {
 	}
 }
 
-// WANG-91: Stop closes the forward before the session, and cuts a connection the app still has
+// Stop closes the forward before the session, and cuts a connection the app still has
 // open through it (a kept-alive HTTP connection), instead of leaving it hanging until a timeout;
 // and the computer sees the phone's encrypted session end.
 func TestStopCutsOpenForwardedConnections(t *testing.T) {

@@ -30,7 +30,7 @@ class TailPocketModule(private val context: ReactApplicationContext) : ReactCont
         emit = { event, data ->
             context.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit(event, toJs(data))
         },
-    )
+    ).apply { pairNearbyScanner = { prefixes -> TailPocketQrScanActivity.scan(context.currentActivity ?: context, prefixes, pairNearby = true) } }
 
     override fun getName() = "TailPocket"
 

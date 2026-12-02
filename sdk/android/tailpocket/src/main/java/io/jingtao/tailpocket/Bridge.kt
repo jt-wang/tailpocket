@@ -46,6 +46,13 @@ class TailPocketBridge(
     /** Play Integrity tokens, for apps whose gateway checks them. */
     private val integrity: TailPocketIntegrityTokens? = null,
 ) {
+    /**
+     * As the scanner, for "tailPocket.scan" with `nearby: true`: also offers "Pair nearby" when the camera is denied,
+     * and throws "pair-nearby" when the user chooses it. Null (the default): such calls use the scanner and offer
+     * no Pair nearby. A property rather than a constructor or [create] parameter, so apps built against 0.4.0 still link.
+     */
+    @Volatile var pairNearbyScanner: (suspend (prefixes: List<String>) -> String)? = null
+
     private val pushPhone by lazy { pushStore?.let { TailPocketPushPhone(sdk, it, integrity) } }
     private var nearby: TailPocketNearbySource? = null
     /** Open connections, with the store slot their link came from (null for a link passed in). */
@@ -147,7 +154,10 @@ class TailPocketBridge(
             toValue(TailPocketInvite.serializer(), p.finish(a.long("timeoutMs") ?: 300_000))
         },
         "tailPocket.local.cancel" to { a -> pending.remove(a.long("op") ?: -1)?.cancel(); null },
-        "tailPocket.scan" to { a -> (scanner ?: throw TailPocketException("unsupported"))(a.scanPrefixes()) },
+        "tailPocket.scan" to { a ->
+            val scan = (if (a["nearby"] == true) pairNearbyScanner else null) ?: scanner ?: throw TailPocketException("unsupported")
+            scan(a.scanPrefixes())
+        },
         "tailPocket.store.phoneKey" to { _ -> store.phoneKey() },
         "tailPocket.store.saveLink" to { a ->
             store.saveLink(fromValue(TailPocketHostLink.serializer(), a["link"] as? Map<*, *> ?: throw TailPocketException("invalid-arguments")), a.optString("slot") ?: "default")

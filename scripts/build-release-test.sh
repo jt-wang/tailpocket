@@ -1,5 +1,5 @@
 #!/bin/sh
-# Exercise verify's mobile checks offline, stopping before the unchanged host rebuild.
+# Exercise the release guards offline.
 set -eu
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
@@ -246,3 +246,36 @@ expect_release 1 "Package.swift does not name v$version with checksum"
 package_swift "$version" "$(shasum -a 256 "$fw" | awk '{print $1}')"
 echo dirty >> "$repo/go.mod"
 expect_release 1 "the tree has changes: commit everything first"
+
+host_repo="$tmp/host checkout"
+mkdir -p "$host_repo/scripts" "$host_repo/connecthost" "$host_repo/cmd/tailpocket-host" \
+  "$host_repo/cmd/tailpocket-phone" "$host_repo/cmd/tailpocket-relay"
+cp go.mod "$host_repo/"
+cp scripts/build-host.sh "$host_repo/scripts/"
+printf 'package connecthost\nconst Version = "%s"\n' "$version" > "$host_repo/connecthost/secure.go"
+for cmd in host phone; do
+  printf 'package main\nfunc main() {}\n' > "$host_repo/cmd/tailpocket-$cmd/main.go"
+done
+relay_src="$host_repo/cmd/tailpocket-relay/main.go"
+cat > "$relay_src" <<'EOF'
+package main
+
+import "fmt"
+
+var version = "dev"
+
+func main() { fmt.Println("tailpocket-relay " + version) }
+EOF
+native="$(go env GOHOSTOS)-$(go env GOHOSTARCH)"
+sh "$host_repo/scripts/build-host.sh" "$native"
+echo "PASS (relay version): accepts the stamped native binary"
+
+sed -i.bak 's/^var version/const version/' "$relay_src"
+status=0
+sh "$host_repo/scripts/build-host.sh" "$native" > "$tmp/log" 2>&1 || status=$?
+if [ "$status" -ne 1 ] || ! grep -Fq "expected 'tailpocket-relay $version', got 'tailpocket-relay dev'" "$tmp/log"; then
+  cat "$tmp/log" >&2
+  echo "Expected the native build to reject an unstamped relay (got exit $status)" >&2
+  exit 1
+fi
+echo "PASS (relay version): rejects the unstamped native binary"

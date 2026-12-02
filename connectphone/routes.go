@@ -40,7 +40,7 @@ import (
 )
 
 // Version is the library version the phone sends in its encrypted hello.
-const Version = "0.4.0"
+const Version = "0.4.1"
 
 // ErrRevoked: the host said, encrypted, that this phone is no longer paired. Pair again.
 var ErrRevoked = errors.New("connectphone: the host no longer has this phone paired")
