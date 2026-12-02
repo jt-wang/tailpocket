@@ -26,6 +26,8 @@ import (
 	"github.com/jt-wang/tailpocket/internal/testhook"
 )
 
+const auditAdmitDelay = 500 * time.Millisecond
+
 // auditV036Computer takes encrypted sessions on a loopback lan route as v0.3.6 did: every phone is let
 // in, what it sends on the control stream is read and dropped, and no stream is served.
 func auditV036Computer(t *testing.T) Link {
@@ -48,6 +50,11 @@ func auditV036Computer(t *testing.T) Link {
 			go func() {
 				s, err := connectsecure.Accept(c, connectsecure.ServerConfig{Identity: id, Version: "0.3.6",
 					Admit: func(p connectsecure.Peer) (connectsecure.Admission, error) {
+						// A slow handshake, as over a relay on a phone network. It keeps a bound that starts
+						// before the session is set up 500 ms ahead of the wait for the ack: with the two a
+						// few ms apart, a loaded machine fired both timers together and the old code passed
+						// this test now and then (1 of 5 runs, 2026-11-26).
+						time.Sleep(auditAdmitDelay)
 						return connectsecure.Admission{OK: true, Device: p.Phone}, nil
 					}})
 				if err != nil {

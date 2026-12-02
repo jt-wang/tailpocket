@@ -22,7 +22,7 @@ object TailPocketNsh {
             view.context,
             scanner = { prefixes -> TailPocketQrScanActivity.scan(view.context, prefixes) },
             emit = { event, data -> main.post { view.send(event, data) } },
-        )
+        ).apply { pairNearbyScanner = { prefixes -> TailPocketQrScanActivity.scan(view.context, prefixes, pairNearby = true) } }
         for (name in bridge.names) {
             view.handle(name) { data, reply ->
                 scope.launch {

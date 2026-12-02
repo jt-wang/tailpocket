@@ -9,8 +9,8 @@ let haveLocal = FileManager.default.fileExists(atPath: Context.packageDirectory 
 let mobile: Target = haveLocal
     ? .binaryTarget(name: "TailPocketMobile", path: localFramework)
     : .binaryTarget(name: "TailPocketMobile",
-                    url: "https://github.com/jt-wang/tailpocket/releases/download/v0.4.0/TailPocketMobile.xcframework.zip",
-                    checksum: "a4d4acb44c723ebb928de8d7516821d13d96e69aad4f9a846a6a28870628322b")
+                    url: "https://github.com/jt-wang/tailpocket/releases/download/v0.4.1/TailPocketMobile.xcframework.zip",
+                    checksum: "7ee96cdead1ef14523b4572d51758ad6942ee8169f351a564d3a178d16b9b192")
 
 let package = Package(
     name: "TailPocket",

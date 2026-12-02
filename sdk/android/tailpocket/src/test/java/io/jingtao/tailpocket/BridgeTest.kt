@@ -66,7 +66,9 @@ class BridgeTest {
     private val nearby = FakeNearby()
     private val events = mutableListOf<Pair<String, Any?>>()
     private val scans = mutableListOf<List<String>>()
+    private val nearbyScans = mutableListOf<List<String>>()
     private val bridge = TailPocketBridge(TailPocket.with(native), store, { nearby }, scanner = { scans += it; "tailpocket1:scanned" }, emit = { n, d -> events += n to d })
+        .apply { pairNearbyScanner = { nearbyScans += it; throw TailPocketException("pair-nearby") } }
 
     private suspend fun call(name: String, args: Map<String, Any?> = emptyMap()) = bridge.call(name, args)
 
@@ -184,11 +186,38 @@ class BridgeTest {
         assertNull(TailPocket.inviteText("tailpocket2:abc", listOf("herdr1:", "herdr2:")))
     }
 
+    // Pair nearby on the camera-denied page only for a scan that asks for it (an app that can pair nearby), and the
+    // choice reaches the app as "pair-nearby"; a scan without it keeps the scanner without that page.
+    @Test fun scanOffersPairNearbyOnlyWhenAskedFor() = runTest {
+        val e = runCatching { call("tailPocket.scan", mapOf("prefix" to "boop1:", "nearby" to true)) }.exceptionOrNull()
+        assertEquals("pair-nearby", (e as? TailPocketException)?.code)
+        assertEquals(listOf(listOf("boop1:")), nearbyScans)
+        assertEquals("tailpocket1:scanned", call("tailPocket.scan", mapOf("prefix" to "herdr1:")))
+        assertEquals("tailpocket1:scanned", call("tailPocket.scan", mapOf("prefix" to "herdr1:", "nearby" to false)))
+        assertEquals(listOf(listOf("herdr1:"), listOf("herdr1:")), scans)
+        assertEquals(1, nearbyScans.size)
+    }
+
     @Test fun scanAndErrors() = runTest {
         assertEquals("tailpocket1:scanned", call("tailPocket.scan"))
         try { call("tailPocket.decodeInvite", mapOf("text" to "junk")); fail() } catch (e: TailPocketException) { assertEquals("invalid-invite", e.code) }
         try { call("tailPocket.nope"); fail() } catch (e: TailPocketException) { assertEquals("unknown-function", e.code) }
         try { call("tailPocket.pair", emptyMap()); fail() } catch (e: TailPocketException) { assertEquals("invalid-arguments", e.code) }
         assertEquals(TailPocketBridge.NAMES.sorted(), bridge.names.sorted())
+    }
+
+    // Apps built against 0.4.0 call these JVM signatures (create with Kotlin defaults goes through create$default);
+    // changing a parameter list makes them throw NoSuchMethodError with a newer library.
+    @Test fun keepsTheV040ConstructorAndCreateSignatures() {
+        val f2 = kotlin.jvm.functions.Function2::class.java
+        val f1 = kotlin.jvm.functions.Function1::class.java
+        val ctx = android.content.Context::class.java
+        val tokens = TailPocketIntegrityTokens::class.java
+        val ctor = arrayOf(TailPocket::class.java, TailPocketLinkStore::class.java, f1, f2, f2, TailPocketPushStore::class.java, tokens)
+        TailPocketBridge::class.java.getConstructor(*ctor)
+        TailPocketBridge::class.java.getConstructor(*ctor, Int::class.javaPrimitiveType, kotlin.jvm.internal.DefaultConstructorMarker::class.java)
+        val companion = TailPocketBridge.Companion::class.java
+        companion.getMethod("create", ctx, f2, tokens, f2)
+        companion.getMethod("create\$default", companion, ctx, f2, tokens, f2, Int::class.javaPrimitiveType, Any::class.java)
     }
 }

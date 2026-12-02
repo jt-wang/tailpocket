@@ -115,7 +115,7 @@ func TestCodeOnly(t *testing.T) {
 	}
 }
 
-// WANG-91: every function the phone library exports reaches iOS and Android. gomobile names them
+// Every function the phone library exports reaches iOS and Android. gomobile names them
 // ConnectmobileX in Swift and Connectmobile.x in Kotlin; a function added here and not wrapped by an
 // SDK is dead on that platform, and nothing else notices.
 func TestEveryFunctionIsBound(t *testing.T) {
@@ -176,7 +176,7 @@ func namesIn(t *testing.T, path, start, end string) []string {
 	return out
 }
 
-// WANG-91: the JavaScript bridge (NSH, React Native) is one function table on both platforms. The
+// The JavaScript bridge (NSH, React Native) is one function table on both platforms. The
 // Swift and Kotlin lists must be the same, and every name the JS client calls must be in them (or be
 // one of the two events), so an app's call never fails with an unknown name on one platform only.
 func TestBridgeNamesMatch(t *testing.T) {

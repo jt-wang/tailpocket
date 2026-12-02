@@ -19,7 +19,9 @@ for _ in $(seq 1 60); do grep -q '^QR ' "$log" && break; sleep 1; done
 qr=$(sed -n 's/^QR //p' "$log")
 [ -n "$qr" ] || { echo "the host printed no invite; its log, invite lines removed:"; { grep -v -E '^(QR|QR2) ' "$log" || true; }; exit 1; }
 cd sdk/apple/NSH
+# No diagnostics: after a passing run xcodebuild otherwise collected them for minutes (simctl diagnose, up to
+# 600 s) because of a QoS warning from the NSH engine's thread, and the script seemed to hang.
 TEST_RUNNER_TAILPOCKET_NSH_INVITE="$qr" TEST_RUNNER_TAILPOCKET_NSH_BUNDLE="$PWD/../../../build/nsh-phone/bundle.js" \
-  xcodebuild test -scheme TailPocketNSH -destination "id=$udid" -quiet
+  xcodebuild test -scheme TailPocketNSH -destination "id=$udid" -collect-test-diagnostics never -quiet
 cd ../../..
 grep -q '^PAIRED NSH phone' "$log" && echo "PASS: the computer saw the NSH app pair"

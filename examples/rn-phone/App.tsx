@@ -31,18 +31,32 @@ export default function App({ invite: launchInvite }: { invite?: string }) {
   const [busy, setBusy] = useState(false);
   const [nearby, setNearby] = useState<TailPocketNearbyHost[]>([]);
   const [code, setCode] = useState('');
+  const [chooseNearby, setChooseNearby] = useState(false);
   const connection = useRef<TailPocketConnection | null>(null);
-  const stopNearby = useRef<(() => Promise<void>) | null>(null);
+  // The Wi-Fi search, from its start: callers share one search, also while it is still starting.
+  const search = useRef<Promise<() => Promise<void>> | null>(null);
+  // The last stop, which the next search waits for: Android has one native search, and stop ends whichever runs.
+  const stopping = useRef<Promise<void>>(Promise.resolve());
   const busyRef = useRef(false);
+
+  // Ends the search, also one still starting (it is stopped once it has started).
+  const stopBrowsing = useCallback(() => {
+    const started = search.current;
+    search.current = null;
+    const stopped = stopping.current.then(async () => {
+      await (await started?.catch(() => null))?.();
+    });
+    stopping.current = stopped.catch(() => {});
+    return stopped;
+  }, []);
 
   const open = useCallback(async (l: TailPocketHostLink) => {
     setLink(l);
-    await stopNearby.current?.();
-    stopNearby.current = null;
+    await stopBrowsing();
     connection.current = await tailPocket.connect();
     const res = await fetch(connection.current.baseUrl + '/hello.txt');
     setAnswer(await res.text());
-  }, []);
+  }, [stopBrowsing]);
 
   const attempt = useCallback(async (work: () => Promise<TailPocketHostLink>) => {
     if (busyRef.current) return;
@@ -61,19 +75,35 @@ export default function App({ invite: launchInvite }: { invite?: string }) {
   }, [open]);
 
   const pairWith = useCallback((invite: string) => attempt(() => tailPocket.pair(invite, { device: DEVICE, save: true })), [attempt]);
-  const scan = () => attempt(async () => tailPocket.pair(await tailPocket.scan(), { device: DEVICE, save: true }));
+  // nearby: on Android, the camera-denied page also offers Pair nearby; choosing it lands on the Wi-Fi list below.
+  const scan = () =>
+    attempt(async () => {
+      try {
+        return await tailPocket.pair(await tailPocket.scan(undefined, undefined, { nearby: true }), { device: DEVICE, save: true });
+      } catch (e) {
+        if (e instanceof TailPocketError && e.code === 'pair-nearby') {
+          await browse(); // a failed start shows its error instead of an endless search
+          setChooseNearby(true);
+          throw new TailPocketError('cancelled');
+        }
+        throw e;
+      }
+    });
   const pairNearby = (name: string) =>
     attempt(async () => {
       const pending = await tailPocket.pairNearby({ name, device: DEVICE });
       setCode(pending.code);
       return tailPocket.pair(await pending.finish(), { device: DEVICE, save: true });
     });
-  const browse = useCallback(async () => {
-    try {
-      stopNearby.current = await tailPocket.nearby(SERVICE, setNearby);
-    } catch {
-      // No Bonjour on this device: the QR code still works.
+  const browse = useCallback(() => {
+    if (!search.current) {
+      const started = stopping.current.then(() => tailPocket.nearby(SERVICE, setNearby));
+      search.current = started;
+      started.catch(() => {
+        if (search.current === started) search.current = null;
+      });
     }
+    return search.current;
   }, []);
   const forget = async () => {
     await connection.current?.close();
@@ -81,7 +111,7 @@ export default function App({ invite: launchInvite }: { invite?: string }) {
     await tailPocket.store.deleteLink();
     setLink(null);
     setAnswer('');
-    await browse();
+    await browse().catch(() => {}); // No Bonjour on this device: the QR code still works.
   };
 
   useEffect(() => {
@@ -94,14 +124,14 @@ export default function App({ invite: launchInvite }: { invite?: string }) {
       if (invite) return pairWith(invite);
       const saved = await tailPocket.store.link().catch(() => null);
       if (saved) await open(saved).catch((e) => setError(explain(e)));
-      else await browse();
+      else await browse().catch(() => {}); // No Bonjour on this device: the QR code still works.
     })();
     return () => {
       sub.remove();
-      stopNearby.current?.();
+      stopBrowsing();
       connection.current?.close();
     };
-  }, [browse, launchInvite, open, pairWith]);
+  }, [browse, launchInvite, open, pairWith, stopBrowsing]);
 
   return (
     <SafeAreaProvider>
@@ -126,9 +156,9 @@ export default function App({ invite: launchInvite }: { invite?: string }) {
                 <Text style={styles.muted}>Check that the computer shows</Text>
                 <Text style={styles.code}>{code}</Text>
               </>
-            ) : nearby.length > 0 ? (
+            ) : nearby.length > 0 || chooseNearby ? (
               <>
-                <Text style={styles.muted}>On this Wi-Fi</Text>
+                <Text style={styles.muted} testID="nearby-title">{nearby.length > 0 ? 'On this Wi-Fi' : 'Looking for computers on this Wi-Fi…'}</Text>
                 {nearby.map((h) => (
                   <Pressable key={h.name} onPress={() => pairNearby(h.name)} style={styles.outline}>
                     <Text>{h.name}</Text>
